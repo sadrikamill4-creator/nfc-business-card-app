@@ -299,44 +299,4 @@ class _CardEditorState extends State<CardEditor> {
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(widget.card == null ? 'Новая визитка' : 'Редактор визитки'), actions: [TextButton(onPressed: _save, child: const Text('СОХРАНИТЬ'))]), body: Form(key: form, child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 30), children: [
     const Text('Профиль компании', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 6), const Text('Заполни данные, которые увидят клиенты.', style: TextStyle(color: Colors.white60)), const SizedBox(height: 18),
-    _photoPicker(), const SizedBox(height: 14), _preview(), const SizedBox(height: 22),
-    const Text('КОНТАКТЫ И БРЕНД', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12),
-    ...specs.map((s) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(controller: fields[s.$1], maxLines: s.$1 == 'bio' ? 4 : 1, keyboardType: s.$1 == 'email' ? TextInputType.emailAddress : s.$1 == 'phone' ? TextInputType.phone : TextInputType.text, decoration: InputDecoration(labelText: s.$2, prefixIcon: Icon(s.$3), helperText: s.$1 == 'profileUrl' ? 'Необязательно для сохранения; требуется для записи ссылки на NFC' : null), validator: null))),
-    const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(value: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16), const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
-    const SizedBox(height: 24), FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: const Text('Сохранить визитку')),
-  ])));
-  Widget _photoPicker() => OutlinedButton.icon(onPressed: () async {
-    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200);
-    if (image != null && mounted) {
-      final dir = await getApplicationDocumentsDirectory();
-      final ext = image.path.contains('.') ? image.path.substring(image.path.lastIndexOf('.')) : '.jpg';
-      final stored = await File(image.path).copy('${dir.path}/card_${card.id}$ext');
-      setState(() => card.photoPath = stored.path);
-    }
-  }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(card.photoPath.isEmpty ? 'Добавить фото или логотип' : 'Изменить фото / логотип'));
-
-  Widget _preview() => AnimatedBuilder(animation: Listenable.merge(fields.values), builder: (_, __) { final name = [fields['firstName']!.text, fields['lastName']!.text].where((s) => s.isNotEmpty).join(' '); return Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(card.accent).withValues(alpha: .38), const Color(0xFF18223B)]), borderRadius: BorderRadius.circular(22), border: Border.all(color: Color(card.accent).withValues(alpha: .55))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [CircleAvatar(radius: 25, backgroundColor: Color(card.accent), backgroundImage: card.photoPath.isNotEmpty && File(card.photoPath).existsSync() ? FileImage(File(card.photoPath)) : null, child: card.photoPath.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)) : null), const Spacer(), const Icon(Icons.nfc)]), const SizedBox(height: 18), Text(name.isEmpty ? 'Твоё имя' : name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)), Text([fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · ').isEmpty ? 'Должность · Компания' : [fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.white70)), const SizedBox(height: 12), Text(fields['profileUrl']!.text.isEmpty ? 'Ссылка на профиль появится здесь' : fields['profileUrl']!.text, style: TextStyle(color: Color(card.accent), fontSize: 12))])); });
-  void _save() { if (!form.currentState!.validate()) return; _sync(); if (card.fullName.isEmpty && card.company.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажи имя или название компании.'))); return; } Navigator.pop(context, card); }
-}
-
-Future<void> _shareVCard(BusinessCard card) async {
-  try {
-    final dir = await getTemporaryDirectory();
-    final safe = card.displayName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9а-я]+', caseSensitive: false), '-').replaceAll(RegExp(r'^-+|-+$'), '');
-    final file = File('${dir.path}/${safe.isEmpty ? 'business-card' : safe}.vcf');
-    await file.writeAsString(card.vcard, encoding: utf8, flush: true);
-    await SharePlus.instance.share(ShareParams(text: 'Контакт ${card.displayName} — файл vCard', files: [XFile(file.path, mimeType: 'text/vcard')]));
-  } catch (_) { /* Share sheet handles platform errors. */ }
-}
-
-Future<void> _shareHtml(BusinessCard card) async {
-  try {
-    final dir = await getTemporaryDirectory();
-    final safe = card.displayName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9а-я]+', caseSensitive: false), '-').replaceAll(RegExp(r'^-+|-+$'), '');
-    final file = File('${dir.path}/${safe.isEmpty ? 'business-card' : safe}.html');
-    await file.writeAsString(card.profileHtml, encoding: utf8);
-    await SharePlus.instance.share(ShareParams(text: 'HTML-профиль визитки. Размести файл на публичном HTTPS-хостинге и вставь полученную ссылку в поле «Публичная ссылка на профиль».', files: [XFile(file.path)]));
-  } catch (e) { /* The share sheet reports platform-level failures to the user. */ }
-}
-
-void _showInfo(BuildContext context) => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => const Padding(padding: EdgeInsets.all(22), child: SafeArea(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Как это работает', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), SizedBox(height: 12), Text('1. Создай карточку и заполни контакты.\n2. Добавь публичный HTTPS-адрес страницы профиля.\n3. Нажми «Записать NFC» и приложи совместимую NDEF-метку к телефону.\n4. Проверь запись чтением.\n\nДля iPhone требуется устройство с NFC и разрешение NFC Tag Reading в настройках сборки. Для Android включи NFC в настройках телефона.\n\nВажно: приложение пока хранит профили локально. Публичную страницу нужно разместить на своём сайте или хостинге; само приложение не создаёт облачный сервер.'), SizedBox(height: 18)]))));
+    _photoPicker(), const SizedBox(height: 14), _preview(), const SizedBox(height
