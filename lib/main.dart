@@ -371,22 +371,40 @@ class _CardEditorState extends State<CardEditor> {
     final token = fields['adminToken']?.text.trim() ?? '';
     if (token.isNotEmpty) {
       try {
-        final apiUrl = 'https://nfc-card.shop/api/cards/${card.id}';
-        final response = await http.post(
-          Uri.parse(apiUrl),
-          headers: { 'Authorization': 'Bearer $token', 'Content-Type': 'application/json' },
-          body: jsonEncode(card.toJson()),
+        // 1. Узнаем IP сайта через Cloudflare DoH (обход блокировок)
+        final dohResponse = await http.get(
+          Uri.parse('https://cloudflare-dns.com/dns-query?name=nfc-card.shop&type=A'),
+          headers: {'Accept': 'application/dns-json'},
         );
+        final dohData = jsonDecode(dohResponse.body);
+        final answers = dohData['Answer'] as List?;
+        final ipAddress = answers?.firstWhere((r) => r['type'] == 1, orElse: () => null)?['data'];
 
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          card.profileUrl = data['url']; 
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Успех! Ссылка: ${card.profileUrl}')));
+        if (ipAddress != null) {
+          // 2. Отправляем данные по IP, но с заголовком Host
+          final apiUrl = 'https://$ipAddress/api/cards/${card.id}';
+          final response = await http.post(
+            Uri.parse(apiUrl),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+              'Host': 'nfc-card.shop',
+            },
+            body: jsonEncode(card.toJson()),
+          );
+
+          if (response.statusCode == 200) {
+            final data = jsonDecode(response.body);
+            card.profileUrl = data['url'];
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Успех! Ссылка: ${card.profileUrl}')));
+          } else {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сайта: ${response.body}')));
+          }
         } else {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сайта: ${response.body}')));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось определить IP сайта через DoH')));
         }
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сети: $e')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка синхронизации: $e')));
       }
     }
     if (mounted) Navigator.pop(context, card);
