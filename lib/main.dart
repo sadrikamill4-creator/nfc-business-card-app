@@ -11,6 +11,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import 'package:http/http.dart' as http;
 
 void main() => runApp(const NFCStudioApp());
 
@@ -331,6 +332,8 @@ class _CardEditorState extends State<CardEditor> {
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(widget.card == null ? 'Новая визитка' : 'Редактор визитки'), actions: [TextButton(onPressed: _save, child: const Text('СОХРАНИТЬ'))]), body: Form(key: form, child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 30), children: [
     const Text('Профиль компании', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 6), const Text('Заполни данные, которые увидят клиенты.', style: TextStyle(color: Colors.white60)), const SizedBox(height: 18),
     _photoPicker(), const SizedBox(height: 14), _preview(), const SizedBox(height: 22),
+    _tokenField(),
+    const SizedBox(height: 12),
     const Text('КОНТАКТЫ И БРЕНД', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12),
     ...specs.map((s) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(controller: fields[s.$1], maxLines: s.$1 == 'bio' ? 4 : 1, keyboardType: s.$1 == 'email' ? TextInputType.emailAddress : s.$1 == 'phone' ? TextInputType.phone : TextInputType.text, decoration: InputDecoration(labelText: s.$2, prefixIcon: Icon(s.$3), helperText: s.$1 == 'profileUrl' ? 'Необязательно для сохранения; требуется для записи ссылки на NFC' : null), validator: null))),
     const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16), const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
@@ -346,8 +349,48 @@ class _CardEditorState extends State<CardEditor> {
     }
   }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(card.photoPath.isEmpty ? 'Добавить фото или логотип' : 'Изменить фото / логотип'));
 
+  Widget _tokenField() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      controller: fields.putIfAbsent('adminToken', () => TextEditingController()),
+      decoration: const InputDecoration(
+        labelText: 'ADMIN_TOKEN (для синхронизации с сайтом)',
+        prefixIcon: Icon(Icons.key),
+        helperText: 'Введите пароль от Cloudflare, чтобы визитка создалась на сайте',
+      ),
+    ),
+  );
+
   Widget _preview() => AnimatedBuilder(animation: Listenable.merge(fields.values), builder: (_, __) { final name = [fields['firstName']!.text, fields['lastName']!.text].where((s) => s.isNotEmpty).join(' '); return Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(card.accent).withValues(alpha: .38), const Color(0xFF18223B)]), borderRadius: BorderRadius.circular(22), border: Border.all(color: Color(card.accent).withValues(alpha: .55))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [CircleAvatar(radius: 25, backgroundColor: Color(card.accent), backgroundImage: card.photoPath.isNotEmpty && File(card.photoPath).existsSync() ? FileImage(File(card.photoPath)) : null, child: card.photoPath.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)) : null), const Spacer(), const Icon(Icons.nfc)]), const SizedBox(height: 18), Text(name.isEmpty ? 'Твоё имя' : name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)), Text([fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · ').isEmpty ? 'Должность · Компания' : [fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.white70)), const SizedBox(height: 12), Text(fields['profileUrl']!.text.isEmpty ? 'Ссылка на профиль появится здесь' : fields['profileUrl']!.text, style: TextStyle(color: Color(card.accent), fontSize: 12))])); });
-  void _save() { if (!form.currentState!.validate()) return; _sync(); if (card.fullName.isEmpty && card.company.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажи имя или название компании.'))); return; } Navigator.pop(context, card); }
+
+  Future<void> _save() async {
+    if (!form.currentState!.validate()) return;
+    _sync();
+    if (card.fullName.isEmpty && card.company.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажи имя или название компании.'))); return; }
+
+    final token = fields['adminToken']?.text.trim() ?? '';
+    if (token.isNotEmpty) {
+      try {
+        final apiUrl = 'https://nfc-card.shop/api/cards/${card.id}';
+        final response = await http.post(
+          Uri.parse(apiUrl),
+          headers: { 'Authorization': 'Bearer $token', 'Content-Type': 'application/json' },
+          body: jsonEncode(card.toJson()),
+        );
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          card.profileUrl = data['url']; 
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Успех! Ссылка: ${card.profileUrl}')));
+        } else {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сайта: ${response.body}')));
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сети: $e')));
+      }
+    }
+    if (mounted) Navigator.pop(context, card);
+  }
 }
 
 Future<void> _shareVCard(BusinessCard card) async {
