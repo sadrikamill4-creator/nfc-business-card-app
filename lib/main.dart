@@ -163,11 +163,58 @@ class _StudioHomeState extends State<StudioHome> {
     });
   }
 
+  // --- ЭКСПОРТ В JSON ---
+  Future<void> _exportJson() async {
+    try {
+      final jsonString = jsonEncode(cards.map((e) => e.toJson()).toList());
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/business-cards-backup.json');
+      await file.writeAsString(jsonString, encoding: utf8, flush: true);
+      await SharePlus.instance.share(ShareParams(text: 'Резервная копия визиток', files: [XFile(file.path)]));
+    } catch (e) {
+      _message('Ошибка экспорта: $e');
+    }
+  }
+
+  // --- ИМПОРТ ИЗ JSON ---
+  Future<void> _importJson() async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.single;
+      final raw = file.bytes != null ? utf8.decode(file.bytes!, allowMalformed: true) : await File(file.path!).readAsString();
+      
+      final List<dynamic> data = jsonDecode(raw);
+      final importedCards = data.map((e) => BusinessCard.fromJson(Map<String, dynamic>.from(e))).toList();
+      
+      if (importedCards.isEmpty) { _message('В файле нет визиток.'); return; }
+      
+      setState(() {
+        for (final newCard in importedCards) {
+          final existingIndex = cards.indexWhere((c) => c.id == newCard.id);
+          if (existingIndex >= 0) {
+            cards[existingIndex] = newCard; // Обновляем, если такой ID уже есть
+          } else {
+            cards.add(newCard); // Добавляем новый
+          }
+        }
+      });
+      
+      await _save();
+      _filterAndSort();
+      _message('Импортировано ${importedCards.length} визиток!');
+    } catch (e) {
+      _message('Ошибка импорта: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('NFC BUSINESS CARD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1, fontSize: 15)),
       actions: [
+        IconButton(tooltip: 'Экспорт JSON', onPressed: _exportJson, icon: const Icon(Icons.download)),
+        IconButton(tooltip: 'Импорт JSON', onPressed: _importJson, icon: const Icon(Icons.upload_file)),
         IconButton(tooltip: 'Импорт vCard', onPressed: _importVCard, icon: const Icon(Icons.file_open)),
         IconButton(tooltip: 'Инструкция', onPressed: () => _showInfo(context), icon: const Icon(Icons.help_outline))
       ],
