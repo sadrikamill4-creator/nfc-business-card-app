@@ -44,17 +44,17 @@ class NFCStudioApp extends StatelessWidget {
 }
 
 class BusinessCard {
-  BusinessCard({String? id, this.firstName = '', this.lastName = '', this.company = '', this.position = '', this.phone = '', this.email = '', this.website = '', this.profileUrl = '', this.address = '', this.bio = '', this.instagram = '', this.telegram = '', this.whatsapp = '', this.linkedin = '', this.facebook = '', this.tiktok = '', this.youtube = '', this.xTwitter = '', this.vk = '', this.photoPath = '', this.template = 'midnight', this.accent = 0xFF7C8CFF, this.buttonStyle = 'rounded', DateTime? createdAt}) : createdAt = createdAt ?? DateTime.now(), id = id ?? const Uuid().v4();
+  BusinessCard({String? id, this.firstName = '', this.lastName = '', this.company = '', this.position = '', this.phone = '', this.email = '', this.website = '', this.profileUrl = '', this.address = '', this.bio = '', this.instagram = '', this.telegram = '', this.whatsapp = '', this.linkedin = '', this.facebook = '', this.tiktok = '', this.youtube = '', this.xTwitter = '', this.vk = '', this.photoPath = '', this.logoPath = '', this.template = 'midnight', this.accent = 0xFF7C8CFF, this.buttonStyle = 'rounded', DateTime? createdAt}) : createdAt = createdAt ?? DateTime.now(), id = id ?? const Uuid().v4();
   final String id;
   final DateTime createdAt;
-  String firstName, lastName, company, position, phone, email, website, profileUrl, address, bio, instagram, telegram, whatsapp, linkedin, facebook, tiktok, youtube, xTwitter, vk, photoPath, template;
+  String firstName, lastName, company, position, phone, email, website, profileUrl, address, bio, instagram, telegram, whatsapp, linkedin, facebook, tiktok, youtube, xTwitter, vk, photoPath, logoPath, template;
   int accent;
   String buttonStyle;
   String get fullName => [firstName.trim(), lastName.trim()].where((s) => s.isNotEmpty).join(' ');
   String get displayName => fullName.isEmpty ? 'Новая визитка' : fullName;
   String get initials => fullName.trim().isEmpty ? 'N' : fullName.trim().split(RegExp(r'\s+')).take(2).map((e) => e[0].toUpperCase()).join();
-  Map<String, dynamic> toJson() => {'id': id, 'firstName': firstName, 'lastName': lastName, 'company': company, 'position': position, 'phone': phone, 'email': email, 'website': website, 'profileUrl': profileUrl, 'address': address, 'bio': bio, 'instagram': instagram, 'telegram': telegram, 'whatsapp': whatsapp, 'linkedin': linkedin, 'facebook': facebook, 'tiktok': tiktok, 'youtube': youtube, 'xTwitter': xTwitter, 'vk': vk, 'photoPath': photoPath, 'template': template, 'accent': accent, 'buttonStyle': buttonStyle, 'createdAt': createdAt.toIso8601String()};
-  factory BusinessCard.fromJson(Map<String, dynamic> j) => BusinessCard(id: j['id'], firstName: j['firstName'] ?? '', lastName: j['lastName'] ?? '', company: j['company'] ?? '', position: j['position'] ?? '', phone: j['phone'] ?? '', email: j['email'] ?? '', website: j['website'] ?? '', profileUrl: j['profileUrl'] ?? '', address: j['address'] ?? '', bio: j['bio'] ?? '', instagram: j['instagram'] ?? '', telegram: j['telegram'] ?? '', whatsapp: j['whatsapp'] ?? '', linkedin: j['linkedin'] ?? '', facebook: j['facebook'] ?? '', tiktok: j['tiktok'] ?? '', youtube: j['youtube'] ?? '', xTwitter: j['xTwitter'] ?? '', vk: j['vk'] ?? '', photoPath: j['photoPath'] ?? '', template: j['template'] ?? 'midnight', accent: j['accent'] ?? 0xFF7C8CFF, buttonStyle: j['buttonStyle'] ?? 'rounded', createdAt: j['createdAt'] != null ? DateTime.parse(j['createdAt']) : null);
+  Map<String, dynamic> toJson() => {'id': id, 'firstName': firstName, 'lastName': lastName, 'company': company, 'position': position, 'phone': phone, 'email': email, 'website': website, 'profileUrl': profileUrl, 'address': address, 'bio': bio, 'instagram': instagram, 'telegram': telegram, 'whatsapp': whatsapp, 'linkedin': linkedin, 'facebook': facebook, 'tiktok': tiktok, 'youtube': youtube, 'xTwitter': xTwitter, 'vk': vk, 'photoPath': photoPath, 'logoPath': logoPath, 'template': template, 'accent': accent, 'buttonStyle': buttonStyle, 'createdAt': createdAt.toIso8601String()};
+  factory BusinessCard.fromJson(Map<String, dynamic> j) => BusinessCard(id: j['id'], firstName: j['firstName'] ?? '', lastName: j['lastName'] ?? '', company: j['company'] ?? '', position: j['position'] ?? '', phone: j['phone'] ?? '', email: j['email'] ?? '', website: j['website'] ?? '', profileUrl: j['profileUrl'] ?? '', address: j['address'] ?? '', bio: j['bio'] ?? '', instagram: j['instagram'] ?? '', telegram: j['telegram'] ?? '', whatsapp: j['whatsapp'] ?? '', linkedin: j['linkedin'] ?? '', facebook: j['facebook'] ?? '', tiktok: j['tiktok'] ?? '', youtube: j['youtube'] ?? '', xTwitter: j['xTwitter'] ?? '', vk: j['vk'] ?? '', photoPath: j['photoPath'] ?? '', logoPath: j['logoPath'] ?? '', template: j['template'] ?? 'midnight', accent: j['accent'] ?? 0xFF7C8CFF, buttonStyle: j['buttonStyle'] ?? 'rounded', createdAt: j['createdAt'] != null ? DateTime.parse(j['createdAt']) : null);
   String get vcard {
     String esc(String s) => s.replaceAll('\\', r'\\').replaceAll(';', r'\;').replaceAll(',', r'\,').replaceAll('\n', r'\n');
     final lines = <String>['BEGIN:VCARD', 'VERSION:3.0', 'FN:${esc(displayName)}'];
@@ -372,12 +372,21 @@ class _CardTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start, 
                 children: [
-                  Row(children: [Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)), child: Text(card.initials, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 18))), const Spacer(), const Icon(Icons.nfc, color: Colors.white70), const SizedBox(width: 5), const Text('DIGITAL CARD', style: TextStyle(fontSize: 10, letterSpacing: 1.2, color: Colors.white70))]), 
+                  Row(children: [
+                    Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)), 
+                      child: card.logoPath.isNotEmpty && File(card.logoPath).existsSync() 
+                        ? ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.file(File(card.logoPath), width: 48, height: 48, fit: BoxFit.cover)) 
+                        : Text(card.initials, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 18))
+                    ), 
+                    const Spacer(), 
+                    const Icon(Icons.nfc, color: Colors.white70), 
+                    const SizedBox(width: 5), 
+                    const Text('DIGITAL CARD', style: TextStyle(fontSize: 10, letterSpacing: 1.2, color: Colors.white70))
+                  ]), 
                   const SizedBox(height: 18), 
                   Text(card.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), 
                   if (card.position.isNotEmpty || card.company.isNotEmpty) Text([card.position, card.company].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.white70)), 
                   if (card.profileUrl.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(card.profileUrl, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 12))),
-                  // Иконки соцсетей
                   Row(
                     children: [
                       if (card.telegram.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 8, right: 8), child: Icon(Icons.send, size: 16, color: Colors.blue)),
@@ -429,7 +438,14 @@ class _CardEditorState extends State<CardEditor> {
   @override
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(widget.card == null ? 'Новая визитка' : 'Редактор визитки'), actions: [TextButton(onPressed: _save, child: const Text('СОХРАНИТЬ'))]), body: Form(key: form, child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 30), children: [
     const Text('Профиль компании', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 6), const Text('Заполни данные, которые увидят клиенты.', style: TextStyle(color: Colors.white60)), const SizedBox(height: 18),
-    _photoPicker(), const SizedBox(height: 14), _preview(), const SizedBox(height: 22),
+    Row(
+      children: [
+        Expanded(child: _photoPicker()),
+        const SizedBox(width: 12),
+        Expanded(child: _logoPicker()),
+      ],
+    ),
+    const SizedBox(height: 14), _preview(), const SizedBox(height: 22),
     _tokenField(),
     const SizedBox(height: 12),
     const Text('КОНТАКТЫ И БРЕНД', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12),
@@ -472,10 +488,20 @@ class _CardEditorState extends State<CardEditor> {
     if (image != null && mounted) {
       final dir = await getApplicationDocumentsDirectory();
       final ext = image.path.contains('.') ? image.path.substring(image.path.lastIndexOf('.')) : '.jpg';
-      final stored = await File(image.path).copy('${dir.path}/card_${card.id}$ext');
+      final stored = await File(image.path).copy('${dir.path}/photo_${card.id}$ext');
       setState(() => card.photoPath = stored.path);
     }
-  }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(card.photoPath.isEmpty ? 'Добавить фото или логотип' : 'Изменить фото / логотип'));
+  }, icon: const Icon(Icons.add_a_photo_outlined), label: Text(card.photoPath.isEmpty ? 'Фото человека' : 'Изменить фото'));
+
+  Widget _logoPicker() => OutlinedButton.icon(onPressed: () async {
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200);
+    if (image != null && mounted) {
+      final dir = await getApplicationDocumentsDirectory();
+      final ext = image.path.contains('.') ? image.path.substring(image.path.lastIndexOf('.')) : '.jpg';
+      final stored = await File(image.path).copy('${dir.path}/logo_${card.id}$ext');
+      setState(() => card.logoPath = stored.path);
+    }
+  }, icon: const Icon(Icons.business), label: Text(card.logoPath.isEmpty ? 'Логотип компании' : 'Изменить логотип'));
 
   Widget _tokenField() => Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -506,7 +532,15 @@ class _CardEditorState extends State<CardEditor> {
     ),
   );
 
-  Widget _preview() => AnimatedBuilder(animation: Listenable.merge(fields.values), builder: (_, __) { final name = [fields['firstName']!.text, fields['lastName']!.text].where((s) => s.isNotEmpty).join(' '); return Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(card.accent).withValues(alpha: .38), const Color(0xFF18223B)]), borderRadius: BorderRadius.circular(22), border: Border.all(color: Color(card.accent).withValues(alpha: .55))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [CircleAvatar(radius: 25, backgroundColor: Color(card.accent), backgroundImage: card.photoPath.isNotEmpty && File(card.photoPath).existsSync() ? FileImage(File(card.photoPath)) : null, child: card.photoPath.isEmpty ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)) : null), const Spacer(), const Icon(Icons.nfc)]), const SizedBox(height: 18), Text(name.isEmpty ? 'Твоё имя' : name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)), Text([fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · ').isEmpty ? 'Должность · Компания' : [fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.white70)), const SizedBox(height: 12), Text(fields['profileUrl']!.text.isEmpty ? 'Ссылка на профиль появится здесь' : fields['profileUrl']!.text, style: TextStyle(color: Color(card.accent), fontSize: 12))])); });
+  Widget _preview() => AnimatedBuilder(animation: Listenable.merge(fields.values), builder: (_, __) { final name = [fields['firstName']!.text, fields['lastName']!.text].where((s) => s.isNotEmpty).join(' '); return Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(card.accent).withValues(alpha: .38), const Color(0xFF18223B)]), borderRadius: BorderRadius.circular(22), border: Border.all(color: Color(card.accent).withValues(alpha: .55))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [
+    CircleAvatar(radius: 25, backgroundColor: Color(card.accent), 
+      backgroundImage: card.logoPath.isNotEmpty && File(card.logoPath).existsSync() ? FileImage(File(card.logoPath)) : 
+                       (card.photoPath.isNotEmpty && File(card.photoPath).existsSync() ? FileImage(File(card.photoPath)) : null), 
+      child: (card.logoPath.isEmpty && card.photoPath.isEmpty) ? Text(name.isEmpty ? 'N' : name[0].toUpperCase(), style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)) : null
+    ), 
+    const Spacer(), 
+    const Icon(Icons.nfc)
+  ]), const SizedBox(height: 18), Text(name.isEmpty ? 'Твоё имя' : name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)), Text([fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · ').isEmpty ? 'Должность · Компания' : [fields['position']!.text, fields['company']!.text].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.white70)), const SizedBox(height: 12), Text(fields['profileUrl']!.text.isEmpty ? 'Ссылка на профиль появится здесь' : fields['profileUrl']!.text, style: TextStyle(color: Color(card.accent), fontSize: 12))])); });
 
   Future<void> _save() async {
     if (!form.currentState!.validate()) return;
