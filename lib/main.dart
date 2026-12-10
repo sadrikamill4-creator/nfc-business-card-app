@@ -598,12 +598,27 @@ class _CardEditorState extends State<CardEditor> {
       await prefs.setString('saved_admin_token', token);
 
       try {
-        final apiUrl = 'https://nfc-card.shop/api/cards/${card.id}';
+        // 1. Узнаем IP через Google DoH (обходим блокировку DNS)
+        final dohResponse = await http.get(
+          Uri.parse('https://dns.google/resolve?name=nfc-card.shop&type=A'),
+        );
+
+        final dohData = jsonDecode(dohResponse.body);
+        final answers = dohData['Answer'] as List?;
+        final ipAddress = answers?.firstWhere((r) => r['type'] == 1, orElse: () => null)?['data'];
+
+        if (ipAddress == null) {
+          throw Exception('DoH не вернул IP-адрес');
+        }
+
+        // 2. Отправляем данные на сайт по IP, но с заголовком Host
+        final apiUrl = 'https://$ipAddress/api/cards/${card.id}';
         final response = await http.post(
           Uri.parse(apiUrl),
           headers: {
             'Authorization': 'Bearer $token',
             'Content-Type': 'application/json',
+            'Host': 'nfc-card.shop', // Говорим Cloudflare, что это запрос к нашему домену
           },
           body: jsonEncode(card.toJson()),
         );
