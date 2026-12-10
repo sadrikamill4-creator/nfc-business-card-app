@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
@@ -320,10 +321,10 @@ class _CardEditorState extends State<CardEditor> {
   final form = GlobalKey<FormState>();
   final fields = <String, TextEditingController>{};
   final specs = const [
-    ('firstName', 'Имя', Icons.person_outline), ('lastName', 'Фамилия', Icons.person_outline), ('company', 'Компания / бренд', Icons.business_outlined), ('position', 'Должность', Icons.badge_outlined), ('phone', 'Телефон', Icons.phone_outlined), ('email', 'E-mail', Icons.mail_outline), ('website', 'Сайт компании', Icons.language), ('profileUrl', 'Публичная ссылка на профиль *', Icons.link), ('address', 'Адрес', Icons.location_on_outlined), ('instagram', 'Instagram', Icons.camera_alt_outlined), ('telegram', 'Telegram (@username или ссылка)', Icons.send_outlined), ('whatsapp', 'WhatsApp (номер с кодом страны)', Icons.chat), ('linkedin', 'LinkedIn (ссылка)', Icons.work_outline), ('facebook', 'Facebook (ссылка)', Icons.facebook), ('tiktok', 'TikTok (ссылка)', Icons.music_note), ('youtube', 'YouTube (ссылка)', Icons.play_circle_outline), ('xTwitter', 'X / Twitter (ссылка)', Icons.alternate_email), ('vk', 'ВКонтакте (ссылка)', Icons.public), ('bio', 'О себе / описание компании', Icons.notes),
+    ('firstName', 'Имя', Icons.person_outline), ('lastName', 'Фамилия', Icons.person_outline), ('company', 'Компания / бренд', Icons.business_outlined), ('position', 'Должность', Icons.badge_outlined), ('phone', 'Телефон', Icons.phone_outlined), ('email', 'E-mail', Icons.mail_outline), ('website', 'Сайт компании', Icons.language), ('address', 'Адрес', Icons.location_on_outlined), ('instagram', 'Instagram', Icons.camera_alt_outlined), ('telegram', 'Telegram (@username или ссылка)', Icons.send_outlined), ('whatsapp', 'WhatsApp (номер с кодом страны)', Icons.chat), ('linkedin', 'LinkedIn (ссылка)', Icons.work_outline), ('facebook', 'Facebook (ссылка)', Icons.facebook), ('tiktok', 'TikTok (ссылка)', Icons.music_note), ('youtube', 'YouTube (ссылка)', Icons.play_circle_outline), ('xTwitter', 'X / Twitter (ссылка)', Icons.alternate_email), ('vk', 'ВКонтакте (ссылка)', Icons.public), ('bio', 'О себе / описание компании', Icons.notes),
   ];
   @override
-  void initState() { super.initState(); card = widget.card == null ? BusinessCard() : BusinessCard.fromJson(widget.card!.toJson()); for (final s in specs) { final key = s.$1; fields[key] = TextEditingController(text: _value(key)); } }
+  void initState() { super.initState(); card = widget.card == null ? BusinessCard() : BusinessCard.fromJson(widget.card!.toJson()); for (final s in specs) { final key = s.$1; fields[key] = TextEditingController(text: _value(key)); } fields['profileUrl'] = TextEditingController(text: card.profileUrl); fields.putIfAbsent('adminToken', () => TextEditingController()); }
   String _value(String k) { switch (k) { case 'firstName': return card.firstName; case 'lastName': return card.lastName; case 'company': return card.company; case 'position': return card.position; case 'phone': return card.phone; case 'email': return card.email; case 'website': return card.website; case 'profileUrl': return card.profileUrl; case 'address': return card.address; case 'instagram': return card.instagram; case 'telegram': return card.telegram; case 'whatsapp': return card.whatsapp; case 'linkedin': return card.linkedin; case 'facebook': return card.facebook; case 'tiktok': return card.tiktok; case 'youtube': return card.youtube; case 'xTwitter': return card.xTwitter; case 'vk': return card.vk; case 'bio': return card.bio; default: return ''; } }
   void _sync() { card.firstName = fields['firstName']!.text.trim(); card.lastName = fields['lastName']!.text.trim(); card.company = fields['company']!.text.trim(); card.position = fields['position']!.text.trim(); card.phone = fields['phone']!.text.trim(); card.email = fields['email']!.text.trim(); card.website = fields['website']!.text.trim(); card.profileUrl = fields['profileUrl']!.text.trim(); card.address = fields['address']!.text.trim(); card.instagram = fields['instagram']!.text.trim(); card.telegram = fields['telegram']!.text.trim(); card.whatsapp = fields['whatsapp']!.text.trim(); card.linkedin = fields['linkedin']!.text.trim(); card.facebook = fields['facebook']!.text.trim(); card.tiktok = fields['tiktok']!.text.trim(); card.youtube = fields['youtube']!.text.trim(); card.xTwitter = fields['xTwitter']!.text.trim(); card.vk = fields['vk']!.text.trim(); card.bio = fields['bio']!.text.trim(); }
   @override
@@ -335,7 +336,35 @@ class _CardEditorState extends State<CardEditor> {
     _tokenField(),
     const SizedBox(height: 12),
     const Text('КОНТАКТЫ И БРЕНД', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12),
-    ...specs.map((s) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(controller: fields[s.$1], maxLines: s.$1 == 'bio' ? 4 : 1, keyboardType: s.$1 == 'email' ? TextInputType.emailAddress : s.$1 == 'phone' ? TextInputType.phone : TextInputType.text, decoration: InputDecoration(labelText: s.$2, prefixIcon: Icon(s.$3), helperText: s.$1 == 'profileUrl' ? 'Необязательно для сохранения; требуется для записи ссылки на NFC' : null), validator: null))),
+    ...specs.map((s) => Padding(padding: const EdgeInsets.only(bottom: 12), child: TextFormField(controller: fields[s.$1], maxLines: s.$1 == 'bio' ? 4 : 1, keyboardType: s.$1 == 'email' ? TextInputType.emailAddress : s.$1 == 'phone' ? TextInputType.phone : TextInputType.text, decoration: InputDecoration(labelText: s.$2, prefixIcon: Icon(s.$3)), validator: null))),
+    Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextFormField(
+              controller: fields['profileUrl'],
+              decoration: const InputDecoration(
+                labelText: 'Публичная ссылка на профиль *',
+                prefixIcon: Icon(Icons.link),
+                helperText: 'Ссылка на сайт (https://...)',
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.copy),
+            onPressed: () {
+              final link = fields['profileUrl']?.text ?? '';
+              if (link.isNotEmpty) {
+                Clipboard.setData(ClipboardData(text: link));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ссылка скопирована!')));
+              }
+            },
+          ),
+        ],
+      ),
+    ),
     const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16), const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
     const SizedBox(height: 24), FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: const Text('Сохранить визитку')),
   ])));
@@ -351,13 +380,30 @@ class _CardEditorState extends State<CardEditor> {
 
   Widget _tokenField() => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      controller: fields.putIfAbsent('adminToken', () => TextEditingController()),
-      decoration: const InputDecoration(
-        labelText: 'ADMIN_TOKEN (для синхронизации с сайтом)',
-        prefixIcon: Icon(Icons.key),
-        helperText: 'Введите пароль от Cloudflare, чтобы визитка создалась на сайте',
-      ),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextFormField(
+            controller: fields.putIfAbsent('adminToken', () => TextEditingController()),
+            decoration: const InputDecoration(
+              labelText: 'ADMIN_TOKEN (для синхронизации)',
+              prefixIcon: Icon(Icons.key),
+              helperText: 'Введите пароль от Cloudflare',
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          icon: const Icon(Icons.paste),
+          onPressed: () async {
+            final prefs = await SharedPreferences.getInstance();
+            final savedToken = prefs.getString('saved_admin_token') ?? '';
+            if (savedToken.isNotEmpty) {
+              fields['adminToken']!.text = savedToken;
+            }
+          },
+        ),
+      ],
     ),
   );
 
@@ -370,43 +416,10 @@ class _CardEditorState extends State<CardEditor> {
 
     final token = fields['adminToken']?.text.trim() ?? '';
     if (token.isNotEmpty) {
-      try {
-        // 1. Узнаем IP сайта через Cloudflare DoH (обход блокировок)
-        final dohResponse = await http.get(
-          Uri.parse('https://cloudflare-dns.com/dns-query?name=nfc-card.shop&type=A'),
-          headers: {'Accept': 'application/dns-json'},
-        );
-        final dohData = jsonDecode(dohResponse.body);
-        final answers = dohData['Answer'] as List?;
-        final ipAddress = answers?.firstWhere((r) => r['type'] == 1, orElse: () => null)?['data'];
-
-        if (ipAddress != null) {
-          // 2. Отправляем данные по IP, но с заголовком Host
-          final apiUrl = 'https://$ipAddress/api/cards/${card.id}';
-          final response = await http.post(
-            Uri.parse(apiUrl),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-              'Host': 'nfc-card.shop',
-            },
-            body: jsonEncode(card.toJson()),
-          );
-
-          if (response.statusCode == 200) {
-            final data = jsonDecode(response.body);
-            card.profileUrl = data['url'];
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Успех! Ссылка: ${card.profileUrl}')));
-          } else {
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сайта: ${response.body}')));
-          }
-        } else {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось определить IP сайта через DoH')));
-        }
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка синхронизации: $e')));
-      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('saved_admin_token', token);
     }
+
     if (mounted) Navigator.pop(context, card);
   }
 }
