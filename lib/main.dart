@@ -598,9 +598,10 @@ class _CardEditorState extends State<CardEditor> {
       await prefs.setString('saved_admin_token', token);
 
       try {
-        // 1. Узнаем IP через Google DoH (обходим блокировку DNS)
+        // 1. Узнаем IP через Яндекс.DNS (обходим блокировку)
         final dohResponse = await http.get(
-          Uri.parse('https://dns.google/resolve?name=nfc-card.shop&type=A'),
+          Uri.parse('https://common.dot.dns.yandex.net/dns-query?name=nfc-card.shop&type=A'),
+          headers: {'Accept': 'application/dns-json'},
         );
 
         final dohData = jsonDecode(dohResponse.body);
@@ -608,7 +609,7 @@ class _CardEditorState extends State<CardEditor> {
         final ipAddress = answers?.firstWhere((r) => r['type'] == 1, orElse: () => null)?['data'];
 
         if (ipAddress == null) {
-          throw Exception('DoH не вернул IP-адрес');
+          throw Exception('Яндекс.DNS не вернул IP-адрес');
         }
 
         // 2. Отправляем данные на сайт по IP, но с заголовком Host
