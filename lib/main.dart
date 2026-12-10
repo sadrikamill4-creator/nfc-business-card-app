@@ -163,7 +163,6 @@ class _StudioHomeState extends State<StudioHome> {
     });
   }
 
-  // --- ЭКСПОРТ В JSON ---
   Future<void> _exportJson() async {
     try {
       final jsonString = jsonEncode(cards.map((e) => e.toJson()).toList());
@@ -176,7 +175,6 @@ class _StudioHomeState extends State<StudioHome> {
     }
   }
 
-  // --- ИМПОРТ ИЗ JSON ---
   Future<void> _importJson() async {
     try {
       final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
@@ -193,9 +191,9 @@ class _StudioHomeState extends State<StudioHome> {
         for (final newCard in importedCards) {
           final existingIndex = cards.indexWhere((c) => c.id == newCard.id);
           if (existingIndex >= 0) {
-            cards[existingIndex] = newCard; // Обновляем, если такой ID уже есть
+            cards[existingIndex] = newCard;
           } else {
-            cards.add(newCard); // Добавляем новый
+            cards.add(newCard);
           }
         }
       });
@@ -598,6 +596,28 @@ class _CardEditorState extends State<CardEditor> {
     if (token.isNotEmpty) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('saved_admin_token', token);
+
+      try {
+        final apiUrl = 'https://nfc-card.shop/api/cards/${card.id}';
+        final response = await http.post(
+          Uri.parse(apiUrl),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(card.toJson()),
+        );
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          card.profileUrl = data['url'];
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Успех! Ссылка: ${card.profileUrl}')));
+        } else {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сайта: ${response.body}')));
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка сети: $e')));
+      }
     }
 
     if (mounted) Navigator.pop(context, card);
