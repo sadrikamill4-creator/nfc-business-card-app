@@ -44,15 +44,16 @@ class NFCStudioApp extends StatelessWidget {
 }
 
 class BusinessCard {
-  BusinessCard({String? id, this.firstName = '', this.lastName = '', this.company = '', this.position = '', this.phone = '', this.email = '', this.website = '', this.profileUrl = '', this.address = '', this.bio = '', this.instagram = '', this.telegram = '', this.whatsapp = '', this.linkedin = '', this.facebook = '', this.tiktok = '', this.youtube = '', this.xTwitter = '', this.vk = '', this.photoPath = '', this.template = 'midnight', this.accent = 0xFF7C8CFF}) : id = id ?? const Uuid().v4();
+  BusinessCard({String? id, this.firstName = '', this.lastName = '', this.company = '', this.position = '', this.phone = '', this.email = '', this.website = '', this.profileUrl = '', this.address = '', this.bio = '', this.instagram = '', this.telegram = '', this.whatsapp = '', this.linkedin = '', this.facebook = '', this.tiktok = '', this.youtube = '', this.xTwitter = '', this.vk = '', this.photoPath = '', this.template = 'midnight', this.accent = 0xFF7C8CFF, DateTime? createdAt}) : createdAt = createdAt ?? DateTime.now(), id = id ?? const Uuid().v4();
   final String id;
+  final DateTime createdAt;
   String firstName, lastName, company, position, phone, email, website, profileUrl, address, bio, instagram, telegram, whatsapp, linkedin, facebook, tiktok, youtube, xTwitter, vk, photoPath, template;
   int accent;
   String get fullName => [firstName.trim(), lastName.trim()].where((s) => s.isNotEmpty).join(' ');
   String get displayName => fullName.isEmpty ? 'Новая визитка' : fullName;
   String get initials => fullName.trim().isEmpty ? 'N' : fullName.trim().split(RegExp(r'\s+')).take(2).map((e) => e[0].toUpperCase()).join();
-  Map<String, dynamic> toJson() => {'id': id, 'firstName': firstName, 'lastName': lastName, 'company': company, 'position': position, 'phone': phone, 'email': email, 'website': website, 'profileUrl': profileUrl, 'address': address, 'bio': bio, 'instagram': instagram, 'telegram': telegram, 'whatsapp': whatsapp, 'linkedin': linkedin, 'facebook': facebook, 'tiktok': tiktok, 'youtube': youtube, 'xTwitter': xTwitter, 'vk': vk, 'photoPath': photoPath, 'template': template, 'accent': accent};
-  factory BusinessCard.fromJson(Map<String, dynamic> j) => BusinessCard(id: j['id'], firstName: j['firstName'] ?? '', lastName: j['lastName'] ?? '', company: j['company'] ?? '', position: j['position'] ?? '', phone: j['phone'] ?? '', email: j['email'] ?? '', website: j['website'] ?? '', profileUrl: j['profileUrl'] ?? '', address: j['address'] ?? '', bio: j['bio'] ?? '', instagram: j['instagram'] ?? '', telegram: j['telegram'] ?? '', whatsapp: j['whatsapp'] ?? '', linkedin: j['linkedin'] ?? '', facebook: j['facebook'] ?? '', tiktok: j['tiktok'] ?? '', youtube: j['youtube'] ?? '', xTwitter: j['xTwitter'] ?? '', vk: j['vk'] ?? '', photoPath: j['photoPath'] ?? '', template: j['template'] ?? 'midnight', accent: j['accent'] ?? 0xFF7C8CFF);
+  Map<String, dynamic> toJson() => {'id': id, 'firstName': firstName, 'lastName': lastName, 'company': company, 'position': position, 'phone': phone, 'email': email, 'website': website, 'profileUrl': profileUrl, 'address': address, 'bio': bio, 'instagram': instagram, 'telegram': telegram, 'whatsapp': whatsapp, 'linkedin': linkedin, 'facebook': facebook, 'tiktok': tiktok, 'youtube': youtube, 'xTwitter': xTwitter, 'vk': vk, 'photoPath': photoPath, 'template': template, 'accent': accent, 'createdAt': createdAt.toIso8601String()};
+  factory BusinessCard.fromJson(Map<String, dynamic> j) => BusinessCard(id: j['id'], firstName: j['firstName'] ?? '', lastName: j['lastName'] ?? '', company: j['company'] ?? '', position: j['position'] ?? '', phone: j['phone'] ?? '', email: j['email'] ?? '', website: j['website'] ?? '', profileUrl: j['profileUrl'] ?? '', address: j['address'] ?? '', bio: j['bio'] ?? '', instagram: j['instagram'] ?? '', telegram: j['telegram'] ?? '', whatsapp: j['whatsapp'] ?? '', linkedin: j['linkedin'] ?? '', facebook: j['facebook'] ?? '', tiktok: j['tiktok'] ?? '', youtube: j['youtube'] ?? '', xTwitter: j['xTwitter'] ?? '', vk: j['vk'] ?? '', photoPath: j['photoPath'] ?? '', template: j['template'] ?? 'midnight', accent: j['accent'] ?? 0xFF7C8CFF, createdAt: j['createdAt'] != null ? DateTime.parse(j['createdAt']) : null);
   String get vcard {
     String esc(String s) => s.replaceAll('\\', r'\\').replaceAll(';', r'\;').replaceAll(',', r'\,').replaceAll('\n', r'\n');
     final lines = <String>['BEGIN:VCARD', 'VERSION:3.0', 'FN:${esc(displayName)}'];
@@ -112,35 +113,124 @@ class StudioHome extends StatefulWidget {
 class _StudioHomeState extends State<StudioHome> {
   final store = CardStore();
   List<BusinessCard> cards = [];
+  List<BusinessCard> filteredCards = [];
   bool loading = true;
   int tab = 0;
+  String searchQuery = '';
+  String sortBy = 'date'; // 'date' или 'name'
+
   @override
   void initState() { super.initState(); _load(); }
-  Future<void> _load() async { cards = await store.load(); if (mounted) setState(() => loading = false); }
+  Future<void> _load() async { 
+    cards = await store.load(); 
+    _filterAndSort();
+    if (mounted) setState(() => loading = false); 
+  }
   Future<void> _save() async => store.save(cards);
   Future<void> _edit([BusinessCard? card]) async {
     final result = await Navigator.push<BusinessCard>(context, MaterialPageRoute(builder: (_) => CardEditor(card: card)));
     if (result == null) return;
-    setState(() { final i = cards.indexWhere((e) => e.id == result.id); if (i < 0) { cards.insert(0, result); } else { cards[i] = result; } });
+    setState(() { 
+      final i = cards.indexWhere((e) => e.id == result.id); 
+      if (i < 0) { cards.insert(0, result); } else { cards[i] = result; } 
+    });
     await _save();
+    _filterAndSort();
   }
   Future<void> _delete(BusinessCard card) async {
-    setState(() => cards.removeWhere((e) => e.id == card.id)); await _save();
+    setState(() => cards.removeWhere((e) => e.id == card.id)); 
+    await _save();
+    _filterAndSort();
   }
+
+  void _filterAndSort() {
+    setState(() {
+      // Фильтрация по поиску
+      if (searchQuery.isEmpty) {
+        filteredCards = List.from(cards);
+      } else {
+        filteredCards = cards.where((c) => 
+          c.displayName.toLowerCase().contains(searchQuery.toLowerCase()) ||
+          c.company.toLowerCase().contains(searchQuery.toLowerCase())
+        ).toList();
+      }
+
+      // Сортировка
+      if (sortBy == 'date') {
+        filteredCards.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Новые сверху
+      } else if (sortBy == 'name') {
+        filteredCards.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase())); // По алфавиту
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('NFC BUSINESS CARD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1, fontSize: 15)), actions: [IconButton(tooltip: 'Импорт vCard', onPressed: _importVCard, icon: const Icon(Icons.file_open)), IconButton(tooltip: 'Инструкция', onPressed: () => _showInfo(context), icon: const Icon(Icons.help_outline))]),
+    appBar: AppBar(
+      title: const Text('NFC BUSINESS CARD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1, fontSize: 15)),
+      actions: [
+        IconButton(tooltip: 'Импорт vCard', onPressed: _importVCard, icon: const Icon(Icons.file_open)),
+        IconButton(tooltip: 'Инструкция', onPressed: () => _showInfo(context), icon: const Icon(Icons.help_outline))
+      ],
+    ),
     floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Создать визитку')),
-    body: loading ? const Center(child: CircularProgressIndicator()) : cards.isEmpty ? _empty() : ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 100), children: [
-      const Text('Твоя цифровая идентичность', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6), Text('Создавай брендированные профили и записывай их на NFC-карты.', style: TextStyle(color: Colors.white.withValues(alpha: .65))),
-      const SizedBox(height: 22),
-      Row(children: [const Text('МОИ ВИЗИТКИ', style: TextStyle(fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.bold)), const Spacer(), Text('${cards.length} шт.', style: const TextStyle(color: Colors.white54))]),
-      const SizedBox(height: 12),
-      ...cards.map((c) => Padding(padding: const EdgeInsets.only(bottom: 14), child: _CardTile(card: c, onTap: () => _edit(c), onWrite: () => _write(c), onRead: _read, onDelete: () => _delete(c)))),
-      const SizedBox(height: 10),
-      _featureStrip(),
-    ]),
+    body: loading ? const Center(child: CircularProgressIndicator()) : cards.isEmpty ? _empty() : Column(
+      children: [
+        // Панель поиска и сортировки
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  decoration: InputDecoration(
+                    hintText: 'Поиск по имени или компании...',
+                    prefixIcon: const Icon(Icons.search),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    filled: true,
+                    fillColor: const Color(0xFF1A2540),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                  ),
+                  onChanged: (value) {
+                    searchQuery = value;
+                    _filterAndSort();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.sort),
+                onSelected: (value) {
+                  sortBy = value;
+                  _filterAndSort();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'date', child: Text('По дате (новые сверху)')),
+                  PopupMenuItem(value: 'name', child: Text('По алфавиту')),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 100), children: [
+            const Text('Твоя цифровая идентичность', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6), 
+            Text('Создавай брендированные профили и записывай их на NFC-карты.', style: TextStyle(color: Colors.white.withValues(alpha: .65))),
+            const SizedBox(height: 22),
+            Row(children: [
+              const Text('МОИ ВИЗИТКИ', style: TextStyle(fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.bold)), 
+              const Spacer(), 
+              Text('${filteredCards.length} шт.', style: const TextStyle(color: Colors.white54))
+            ]),
+            const SizedBox(height: 12),
+            ...filteredCards.map((c) => Padding(padding: const EdgeInsets.only(bottom: 14), child: _CardTile(card: c, onTap: () => _edit(c), onWrite: () => _write(c), onRead: _read, onDelete: () => _delete(c)))),
+            const SizedBox(height: 10),
+            _featureStrip(),
+          ]),
+        ),
+      ],
+    ),
   );
   Widget _empty() => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [Container(width: 92, height: 92, decoration: BoxDecoration(color: const Color(0xFF202B49), borderRadius: BorderRadius.circular(28)), child: const Icon(Icons.contactless, size: 46, color: Color(0xFF9AA7FF))), const SizedBox(height: 22), const Text('Создай первую визитку', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 8), const Text('Добавь контакты, ссылки и описание компании. Затем можно записать ссылку на профиль на NFC-метку.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60)), const SizedBox(height: 20), FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Создать визитку'))])));
   Widget _featureStrip() => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF151D32), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2B3858))), child: const Row(children: [Icon(Icons.verified_user_outlined, color: Color(0xFF9AA7FF)), SizedBox(width: 12), Expanded(child: Text('Данные хранятся локально на устройстве. Публичная ссылка нужна только для открытия полного профиля по NFC.', style: TextStyle(fontSize: 12, color: Colors.white70)))]));
@@ -365,7 +455,7 @@ class _CardEditorState extends State<CardEditor> {
         ],
       ),
     ),
-    const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16), const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
+    const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент')), DropdownMenuItem(value: 'neon', child: Text('Neon — неон')), DropdownMenuItem(value: 'nature', child: Text('Nature — природа')), DropdownMenuItem(value: 'retro', child: Text('Retro — ретро'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16), const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
     const SizedBox(height: 24), FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: const Text('Сохранить визитку')),
   ])));
   Widget _photoPicker() => OutlinedButton.icon(onPressed: () async {
