@@ -44,16 +44,17 @@ class NFCStudioApp extends StatelessWidget {
 }
 
 class BusinessCard {
-  BusinessCard({String? id, this.firstName = '', this.lastName = '', this.company = '', this.position = '', this.phone = '', this.email = '', this.website = '', this.profileUrl = '', this.address = '', this.bio = '', this.instagram = '', this.telegram = '', this.whatsapp = '', this.linkedin = '', this.facebook = '', this.tiktok = '', this.youtube = '', this.xTwitter = '', this.vk = '', this.photoPath = '', this.template = 'midnight', this.accent = 0xFF7C8CFF, DateTime? createdAt}) : createdAt = createdAt ?? DateTime.now(), id = id ?? const Uuid().v4();
+  BusinessCard({String? id, this.firstName = '', this.lastName = '', this.company = '', this.position = '', this.phone = '', this.email = '', this.website = '', this.profileUrl = '', this.address = '', this.bio = '', this.instagram = '', this.telegram = '', this.whatsapp = '', this.linkedin = '', this.facebook = '', this.tiktok = '', this.youtube = '', this.xTwitter = '', this.vk = '', this.photoPath = '', this.template = 'midnight', this.accent = 0xFF7C8CFF, this.buttonStyle = 'rounded', DateTime? createdAt}) : createdAt = createdAt ?? DateTime.now(), id = id ?? const Uuid().v4();
   final String id;
   final DateTime createdAt;
   String firstName, lastName, company, position, phone, email, website, profileUrl, address, bio, instagram, telegram, whatsapp, linkedin, facebook, tiktok, youtube, xTwitter, vk, photoPath, template;
   int accent;
+  String buttonStyle;
   String get fullName => [firstName.trim(), lastName.trim()].where((s) => s.isNotEmpty).join(' ');
   String get displayName => fullName.isEmpty ? 'Новая визитка' : fullName;
   String get initials => fullName.trim().isEmpty ? 'N' : fullName.trim().split(RegExp(r'\s+')).take(2).map((e) => e[0].toUpperCase()).join();
-  Map<String, dynamic> toJson() => {'id': id, 'firstName': firstName, 'lastName': lastName, 'company': company, 'position': position, 'phone': phone, 'email': email, 'website': website, 'profileUrl': profileUrl, 'address': address, 'bio': bio, 'instagram': instagram, 'telegram': telegram, 'whatsapp': whatsapp, 'linkedin': linkedin, 'facebook': facebook, 'tiktok': tiktok, 'youtube': youtube, 'xTwitter': xTwitter, 'vk': vk, 'photoPath': photoPath, 'template': template, 'accent': accent, 'createdAt': createdAt.toIso8601String()};
-  factory BusinessCard.fromJson(Map<String, dynamic> j) => BusinessCard(id: j['id'], firstName: j['firstName'] ?? '', lastName: j['lastName'] ?? '', company: j['company'] ?? '', position: j['position'] ?? '', phone: j['phone'] ?? '', email: j['email'] ?? '', website: j['website'] ?? '', profileUrl: j['profileUrl'] ?? '', address: j['address'] ?? '', bio: j['bio'] ?? '', instagram: j['instagram'] ?? '', telegram: j['telegram'] ?? '', whatsapp: j['whatsapp'] ?? '', linkedin: j['linkedin'] ?? '', facebook: j['facebook'] ?? '', tiktok: j['tiktok'] ?? '', youtube: j['youtube'] ?? '', xTwitter: j['xTwitter'] ?? '', vk: j['vk'] ?? '', photoPath: j['photoPath'] ?? '', template: j['template'] ?? 'midnight', accent: j['accent'] ?? 0xFF7C8CFF, createdAt: j['createdAt'] != null ? DateTime.parse(j['createdAt']) : null);
+  Map<String, dynamic> toJson() => {'id': id, 'firstName': firstName, 'lastName': lastName, 'company': company, 'position': position, 'phone': phone, 'email': email, 'website': website, 'profileUrl': profileUrl, 'address': address, 'bio': bio, 'instagram': instagram, 'telegram': telegram, 'whatsapp': whatsapp, 'linkedin': linkedin, 'facebook': facebook, 'tiktok': tiktok, 'youtube': youtube, 'xTwitter': xTwitter, 'vk': vk, 'photoPath': photoPath, 'template': template, 'accent': accent, 'buttonStyle': buttonStyle, 'createdAt': createdAt.toIso8601String()};
+  factory BusinessCard.fromJson(Map<String, dynamic> j) => BusinessCard(id: j['id'], firstName: j['firstName'] ?? '', lastName: j['lastName'] ?? '', company: j['company'] ?? '', position: j['position'] ?? '', phone: j['phone'] ?? '', email: j['email'] ?? '', website: j['website'] ?? '', profileUrl: j['profileUrl'] ?? '', address: j['address'] ?? '', bio: j['bio'] ?? '', instagram: j['instagram'] ?? '', telegram: j['telegram'] ?? '', whatsapp: j['whatsapp'] ?? '', linkedin: j['linkedin'] ?? '', facebook: j['facebook'] ?? '', tiktok: j['tiktok'] ?? '', youtube: j['youtube'] ?? '', xTwitter: j['xTwitter'] ?? '', vk: j['vk'] ?? '', photoPath: j['photoPath'] ?? '', template: j['template'] ?? 'midnight', accent: j['accent'] ?? 0xFF7C8CFF, buttonStyle: j['buttonStyle'] ?? 'rounded', createdAt: j['createdAt'] != null ? DateTime.parse(j['createdAt']) : null);
   String get vcard {
     String esc(String s) => s.replaceAll('\\', r'\\').replaceAll(';', r'\;').replaceAll(',', r'\,').replaceAll('\n', r'\n');
     final lines = <String>['BEGIN:VCARD', 'VERSION:3.0', 'FN:${esc(displayName)}'];
@@ -117,7 +118,7 @@ class _StudioHomeState extends State<StudioHome> {
   bool loading = true;
   int tab = 0;
   String searchQuery = '';
-  String sortBy = 'date'; // 'date' или 'name'
+  String sortBy = 'date';
 
   @override
   void initState() { super.initState(); _load(); }
@@ -145,7 +146,6 @@ class _StudioHomeState extends State<StudioHome> {
 
   void _filterAndSort() {
     setState(() {
-      // Фильтрация по поиску
       if (searchQuery.isEmpty) {
         filteredCards = List.from(cards);
       } else {
@@ -155,11 +155,10 @@ class _StudioHomeState extends State<StudioHome> {
         ).toList();
       }
 
-      // Сортировка
       if (sortBy == 'date') {
-        filteredCards.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Новые сверху
+        filteredCards.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       } else if (sortBy == 'name') {
-        filteredCards.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase())); // По алфавиту
+        filteredCards.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
       }
     });
   }
@@ -176,7 +175,6 @@ class _StudioHomeState extends State<StudioHome> {
     floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Создать визитку')),
     body: loading ? const Center(child: CircularProgressIndicator()) : cards.isEmpty ? _empty() : Column(
       children: [
-        // Панель поиска и сортировки
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
           child: Row(
@@ -359,6 +357,7 @@ class _CardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(card.accent);
+    final borderRadius = card.buttonStyle == 'square' ? BorderRadius.circular(4) : BorderRadius.circular(22);
     return Container(
       decoration: BoxDecoration(color: const Color(0xFF151D32), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFF2B3858))), 
       child: Column(
@@ -377,7 +376,15 @@ class _CardTile extends StatelessWidget {
                   const SizedBox(height: 18), 
                   Text(card.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)), 
                   if (card.position.isNotEmpty || card.company.isNotEmpty) Text([card.position, card.company].where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.white70)), 
-                  if (card.profileUrl.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(card.profileUrl, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 12))) 
+                  if (card.profileUrl.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(card.profileUrl, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 12))),
+                  // Иконки соцсетей
+                  Row(
+                    children: [
+                      if (card.telegram.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 8, right: 8), child: Icon(Icons.send, size: 16, color: Colors.blue)),
+                      if (card.whatsapp.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 8, right: 8), child: Icon(Icons.chat, size: 16, color: Colors.green)),
+                      if (card.instagram.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 8, right: 8), child: Icon(Icons.camera_alt, size: 16, color: Colors.pink)),
+                    ],
+                  )
                 ]
               )
             )
@@ -386,7 +393,7 @@ class _CardTile extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), 
             child: Row(
               children: [
-                Expanded(child: FilledButton.icon(onPressed: onWrite, icon: const Icon(Icons.contactless, size: 18), label: const Text('Записать NFC'))), 
+                Expanded(child: FilledButton.icon(onPressed: onWrite, style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: borderRadius)), icon: const Icon(Icons.contactless, size: 18), label: const Text('Записать NFC'))), 
                 const SizedBox(width: 8), 
                 IconButton(tooltip: 'QR-код', onPressed: () => showDialog(context: context, builder: (_) => AlertDialog(title: const Text('QR-код визитки'), content: SizedBox(width: 230, child: QrImageView(data: BusinessCard.fromJson({...card.toJson(), 'profileUrl': '', 'website': ''}).vcard, backgroundColor: Colors.white, padding: const EdgeInsets.all(12))), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть'))])), icon: const Icon(Icons.qr_code_2)), 
                 PopupMenuButton<String>(onSelected: (v) { if (v == 'edit') onTap(); if (v == 'read') onRead(); if (v == 'delete') onDelete(); if (v == 'share') SharePlus.instance.share(ShareParams(text: '${card.displayName}\n${card.textSummary}\n${card.vcard}')); if (v == 'html') _shareHtml(card); if (v == 'vcf') _shareVCard(card); }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Редактировать')), PopupMenuItem(value: 'read', child: Text('Прочитать NFC')), PopupMenuItem(value: 'share', child: Text('Поделиться контактом')), PopupMenuItem(value: 'vcf', child: Text('Экспорт файла vCard (.vcf)')), PopupMenuItem(value: 'html', child: Text('Экспорт HTML-профиля')), PopupMenuItem(value: 'delete', child: Text('Удалить'))])
@@ -455,7 +462,9 @@ class _CardEditorState extends State<CardEditor> {
         ],
       ),
     ),
-    const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент')), DropdownMenuItem(value: 'neon', child: Text('Neon — неон')), DropdownMenuItem(value: 'nature', child: Text('Nature — природа')), DropdownMenuItem(value: 'retro', child: Text('Retro — ретро'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16), const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
+    const SizedBox(height: 8), const Text('ШАБЛОН ВИЗИТКИ', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.template, decoration: const InputDecoration(labelText: 'Стиль оформления'), items: const [DropdownMenuItem(value: 'midnight', child: Text('Midnight — тёмный')), DropdownMenuItem(value: 'minimal', child: Text('Minimal — минимализм')), DropdownMenuItem(value: 'gradient', child: Text('Gradient — градиент')), DropdownMenuItem(value: 'neon', child: Text('Neon — неон')), DropdownMenuItem(value: 'nature', child: Text('Nature — природа')), DropdownMenuItem(value: 'retro', child: Text('Retro — ретро'))], onChanged: (v) => setState(() => card.template = v ?? 'midnight')), const SizedBox(height: 16),
+    const Text('ФОРМА КНОПОК', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 10), DropdownButtonFormField<String>(initialValue: card.buttonStyle, decoration: const InputDecoration(labelText: 'Форма кнопок'), items: const [DropdownMenuItem(value: 'rounded', child: Text('Круглые')), DropdownMenuItem(value: 'square', child: Text('Квадратные'))], onChanged: (v) => setState(() => card.buttonStyle = v ?? 'rounded')), const SizedBox(height: 16),
+    const Text('ЦВЕТ БРЕНДА', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12)), const SizedBox(height: 12), Wrap(spacing: 12, children: [0xFF7C8CFF, 0xFF55D6BE, 0xFFFFB86B, 0xFFFF7A90, 0xFFC49BFF, 0xFF72C8FF].map((v) => InkWell(onTap: () => setState(() => card.accent = v), child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Color(v), shape: BoxShape.circle, border: Border.all(color: card.accent == v ? Colors.white : Colors.transparent, width: 3))))).toList()),
     const SizedBox(height: 24), FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: const Text('Сохранить визитку')),
   ])));
   Widget _photoPicker() => OutlinedButton.icon(onPressed: () async {
